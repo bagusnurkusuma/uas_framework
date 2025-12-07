@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tambah Transaksi Persewaan</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        max-width: 900px;
+        margin: auto;
+        padding: 24px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 10px;
+        margin-bottom: 16px;
+      }
+      .form {
+        background: #fafafa;
+        padding: 14px;
+        border: 1px solid #eee;
+        border-radius: 6px;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      input,
+      select {
+        padding: 8px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+        flex: 1;
+        box-sizing: border-box;
+      }
+      button {
+        padding: 8px 12px;
+        background: #007bff;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .muted {
+        color: #666;
+        font-size: 0.9rem;
+      }
+      .items {
+        margin-top: 12px;
+        border-top: 1px dashed #ddd;
+        padding-top: 12px;
+      }
+      .item-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+        align-items: center;
+      }
+      .item-row select {
+        flex: 1.2;
+      }
+      .item-row input[type="number"] {
+        width: 90px;
+      }
+      .item-row input.readonly {
+        background: #fff;
+        border: 1px solid #eee;
+        padding: 6px;
+        width: 140px;
+      }
+      .remove-btn {
+        background: #dc3545;
+        padding: 6px 10px;
+        border-radius: 4px;
+      }
+      .add-btn {
+        background: #28a745;
+      }
+      .error {
+        color: #b71c1c;
+        font-size: 0.9rem;
+        margin-top: 6px;
+      }
+      .totals-row {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 10px;
+        align-items: center;
+      }
+      .totals-row .total-label {
+        font-weight: 700;
+      }
+      .totals-row .total-value {
+        font-size: 1.1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Tambah Transaksi Persewaan</h1>
+      <div>
+        <a href="index.html">Kembali</a> ·
+        <a href="login.html" id="auth-link">Masuk</a>
+      </div>
+    </header>
+
+    <div class="form">
+      <h3>Data Penyewa</h3>
+      <div class="row">
+        <input id="p_nama" placeholder="Nama penyewa" required />
+        <input id="p_email" placeholder="Email (opsional)" />
+        <input id="p_telepon" placeholder="Telepon (opsional)" />
+      </div>
+
+      <h3>Data Transaksi (bisa tambah banyak barang)</h3>
+      <div class="row">
+        <input id="f_tanggal_pinjam" type="date" />
+        <input id="f_tanggal_kembali" type="date" />
+      </div>
+
+      <div class="items" id="items-container">
+        <!-- item rows inserted here -->
+      </div>
+
+      <div class="totals-row" id="totals-row">
+        <div class="total-label">Total transaksi:</div>
+        <div class="total-value" id="grand-total">Rp 0</div>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-top: 12px">
+        <button id="add-item" class="add-btn" type="button">
+          + Tambah item
+        </button>
+        <button id="btn-submit">Simpan transaksi</button>
+        <button id="btn-reset" type="button" style="background: #6c757d">
+          Reset
+        </button>
+      </div>
+
+      <p class="muted" id="info">
+        Pastikan login untuk menyimpan. Data akan dikirim ke /api/penyewa/ lalu
+        /api/persewaan/
+      </p>
+      <div class="error" id="form-error" style="display: none"></div>
+    </div>
+
+    <script>
+      const API_BASE_URL = "http://127.0.0.1:8000/api";
+      const tokenKey = "authToken";
+
+      function getAuthHeader() {
+        const t = localStorage.getItem(tokenKey);
+        return t ? { Authorization: `Token ${t}` } : {};
+      }
+      function setAuthLink() {
+        const link = document.getElementById("auth-link");
+        const t = localStorage.getItem(tokenKey);
+        if (t) {
+          link.href = "logout.html";
+          link.textContent = "Logout";
+        } else {
+          link.href = "login.html";
+          link.textContent = "Masuk";
+        }
+      }
+
+      async function fetchJson(url, opts = {}) {
+        opts.headers = {
+          "Content-Type": "application/json",
+          ...getAuthHeader(),
+          ...(opts.headers || {}),
+        };
+        const res = await fetch(url, opts);
+        const txt = await res.text();
+        let data;
+        try {
+          data = txt ? JSON.parse(txt) : null;
+        } catch {
+          data = txt;
+        }
+        if (!res.ok)
+          throw new Error(
+            data && data.detail
+              ? data.detail
+              : JSON.stringify(data) || res.statusText
+          );
+        return data;
+      }
+
+      // keep cached barang options to avoid repeated network calls
+      let BARANG_LIST = [];
+
+      async function loadBarangData() {
+        try {
+          const resp = await fetchJson(
+            `${API_BASE_URL}/barang/?page_size=1000`
+          );
+          BARANG_LIST = resp.results ? resp.results : resp;
+        } catch (e) {
+          BARANG_LIST = [];
+          document.getElementById("info").textContent = "Gagal memuat barang.";
+        }
+      }
+
+      function buildBarangSelect(selectedId) {
+        const sel = document.createElement("select");
+        sel.innerHTML =
+          `<option value="">-- Pilih barang --</option>` +
+          BARANG_LIST.map(
+            (b) =>
+              `<option value="${b.id}" data-stok="${b.stok}" data-harga="${
+                b.harga_sewa_per_hari
+              }">${b.nama} — Stok: ${b.stok} — Rp ${Number(
+                b.harga_sewa_per_hari
+              ).toLocaleString()}</option>`
+          ).join("");
+        if (selectedId) sel.value = selectedId;
+        return sel;
+      }
+
+      // helpers
+      function parseCurrency(val) {
+        return Number(val) || 0;
+      }
+      function formatRupiah(num) {
+        return (
+          "Rp " +
+          Number(num).toLocaleString(undefined, {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+          })
+        );
+      }
+      function getRentalDurationDays() {
+        const p = document.getElementById("f_tanggal_pinjam").value;
+        const k = document.getElementById("f_tanggal_kembali").value;
+        if (!p) return 1;
+        if (!k) return 1;
+        const d1 = new Date(p);
+        const d2 = new Date(k);
+        const diff = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
+        return diff > 0 ? diff : 1;
+      }
+
+      // add new item row (select + jumlah + price read-only + total read-only + remove)
+      function addItemRow(defaultBarang = null, defaultJumlah = 1) {
+        const container = document.getElementById("items-container");
+        const row = document.createElement("div");
+        row.className = "item-row";
+
+        const sel = buildBarangSelect(defaultBarang);
+
+        const inputJumlah = document.createElement("input");
+        inputJumlah.type = "number";
+        inputJumlah.min = 1;
+        inputJumlah.value = defaultJumlah || 1;
+
+        const inputHarga = document.createElement("input");
+        inputHarga.type = "text";
+        inputHarga.readOnly = true;
+        inputHarga.className = "readonly";
+        inputHarga.placeholder = "Harga /hari";
+
+        const inputTotal = document.createElement("input");
+        inputTotal.type = "text";
+        inputTotal.readOnly = true;
+        inputTotal.className = "readonly";
+        inputTotal.placeholder = "Total item";
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "remove-btn";
+        removeBtn.textContent = "Hapus";
+        removeBtn.addEventListener("click", () => {
+          container.removeChild(row);
+          computeAllTotals();
+        });
+
+        // change handlers
+        function updateRow() {
+          const harga = parseCurrency(sel.selectedOptions?.[0]?.dataset?.harga);
+          inputHarga.value = harga
+            ? formatRupiah(harga) + " /hari"
+            : "Rp 0 /hari";
+          const qty = Number(inputJumlah.value) || 0;
+          const days = getRentalDurationDays();
+          const total = harga * qty * days;
+          inputTotal.value = formatRupiah(total);
+          computeAllTotals();
+        }
+        sel.addEventListener("change", updateRow);
+        inputJumlah.addEventListener("input", updateRow);
+
+        row.appendChild(sel);
+        row.appendChild(inputJumlah);
+        row.appendChild(inputHarga);
+        row.appendChild(inputTotal);
+        row.appendChild(removeBtn);
+
+        container.appendChild(row);
+        // initialize values for newly added row
+        updateRow();
+      }
+
+      function resetItems() {
+        const container = document.getElementById("items-container");
+        container.innerHTML = "";
+        addItemRow();
+        computeAllTotals();
+      }
+
+      // recalc overall total
+      function computeAllTotals() {
+        const rows = document.querySelectorAll("#items-container .item-row");
+        let grand = 0;
+        const days = getRentalDurationDays();
+        rows.forEach((r) => {
+          const sel = r.querySelector("select");
+          const qty =
+            Number(r.querySelector('input[type="number"]').value) || 0;
+          const harga = parseCurrency(
+            sel?.selectedOptions?.[0]?.dataset?.harga
+          );
+          grand += harga * qty * days;
+        });
+        document.getElementById("grand-total").textContent =
+          formatRupiah(grand);
+      }
+
+      async function createPenyewaAndPersewaanMultiple(
+        pdata,
+        sdataBase,
+        items
+      ) {
+        if (!localStorage.getItem(tokenKey)) {
+          alert("Harus login");
+          window.location.href = "login.html";
+          return;
+        }
+        const penyewa = await fetchJson(`${API_BASE_URL}/penyewa/`, {
+          method: "POST",
+          body: JSON.stringify(pdata),
+        });
+        const created = [];
+        for (const it of items) {
+          const payload = {
+            ...sdataBase,
+            barang: it.barang,
+            jumlah: it.jumlah,
+          };
+          payload.penyewa = penyewa.id;
+          try {
+            const p = await fetchJson(`${API_BASE_URL}/persewaan/`, {
+              method: "POST",
+              body: JSON.stringify(payload),
+            });
+            created.push(p);
+          } catch (err) {
+            throw { message: err.message || err, created, penyewa };
+          }
+        }
+        return { penyewa, created };
+      }
+
+      // gather items from UI and validate
+      function gatherItems() {
+        const rows = [
+          ...document.querySelectorAll("#items-container .item-row"),
+        ];
+        const items = [];
+        for (const r of rows) {
+          const sel = r.querySelector("select");
+          const jumlahInput = r.querySelector('input[type="number"]');
+          const barangId = sel ? Number(sel.value) : null;
+          const jumlah = Number(jumlahInput.value) || 1;
+          if (!barangId) {
+            throw new Error("Semua item harus dipilih barangnya");
+          }
+          const b = BARANG_LIST.find((x) => x.id === barangId);
+          if (!b)
+            throw new Error("Barang tidak ditemukan (mungkin gagal memuat)");
+          items.push({ barang: barangId, jumlah });
+        }
+        const merged = {};
+        items.forEach((it) => {
+          if (!merged[it.barang]) merged[it.barang] = 0;
+          merged[it.barang] += it.jumlah;
+        });
+        for (const bid of Object.keys(merged)) {
+          const b = BARANG_LIST.find((x) => x.id === Number(bid));
+          if (merged[bid] > b.stok)
+            throw new Error(
+              `Total jumlah untuk "${b.nama}" melebihi stok (${merged[bid]} > ${b.stok})`
+            );
+        }
+        return Object.keys(merged).map((k) => ({
+          barang: Number(k),
+          jumlah: merged[k],
+        }));
+      }
+
+      document
+        .getElementById("add-item")
+        .addEventListener("click", () => addItemRow());
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        document.getElementById("p_nama").value = "";
+        document.getElementById("p_email").value = "";
+        document.getElementById("p_telepon").value = "";
+        document.getElementById("f_tanggal_pinjam").value = "";
+        document.getElementById("f_tanggal_kembali").value = "";
+        resetItems();
+      });
+
+      document
+        .getElementById("f_tanggal_pinjam")
+        .addEventListener("change", () => {
+          // update all row totals when dates change
+          document
+            .querySelectorAll("#items-container .item-row")
+            .forEach((r) => {
+              const ev = new Event("input", { bubbles: true });
+              const jumlahInput = r.querySelector('input[type="number"]');
+              jumlahInput.dispatchEvent(ev);
+            });
+          computeAllTotals();
+        });
+      document
+        .getElementById("f_tanggal_kembali")
+        .addEventListener("change", () => {
+          document
+            .querySelectorAll("#items-container .item-row")
+            .forEach((r) => {
+              const ev = new Event("input", { bubbles: true });
+              const jumlahInput = r.querySelector('input[type="number"]');
+              jumlahInput.dispatchEvent(ev);
+            });
+          computeAllTotals();
+        });
+
+      document
+        .getElementById("btn-submit")
+        .addEventListener("click", async () => {
+          const errBox = document.getElementById("form-error");
+          errBox.style.display = "none";
+          errBox.textContent = "";
+
+          const nama = document.getElementById("p_nama").value.trim();
+          if (!nama) {
+            errBox.style.display = "block";
+            errBox.textContent = "Nama penyewa wajib diisi";
+            return;
+          }
+          const email = document.getElementById("p_email").value.trim();
+          const telepon = document.getElementById("p_telepon").value.trim();
+
+          const tanggal_pinjam =
+            document.getElementById("f_tanggal_pinjam").value ||
+            new Date().toISOString().slice(0, 10);
+          const tanggal_kembali =
+            document.getElementById("f_tanggal_kembali").value || null;
+
+          let items;
+          try {
+            items = gatherItems();
+          } catch (e) {
+            errBox.style.display = "block";
+            errBox.textContent = e.message || e;
+            return;
+          }
+          if (items.length === 0) {
+            errBox.style.display = "block";
+            errBox.textContent = "Tambahkan minimal 1 item";
+            return;
+          }
+
+          const pdata = { nama, email: email || null, telepon };
+          const sdataBase = { tanggal_pinjam, tanggal_kembali };
+
+          const btn = document.getElementById("btn-submit");
+          btn.disabled = true;
+          btn.textContent = "Memproses...";
+          try {
+            await createPenyewaAndPersewaanMultiple(pdata, sdataBase, items);
+            alert("Transaksi tersimpan");
+            document.getElementById("btn-reset").click();
+          } catch (err) {
+            if (err && err.created && err.penyewa) {
+              alert(
+                "Sebagian transaksi tersimpan, tapi terjadi error: " +
+                  (err.message || err)
+              );
+            } else {
+              alert("Error: " + (err.message || err));
+            }
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Simpan transaksi";
+            computeAllTotals();
+          }
+        });
+
+      async function init() {
+        setAuthLink();
+        await loadBarangData();
+        resetItems();
+      }
+      document.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>

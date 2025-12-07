@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Login</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        max-width: 480px;
+        margin: 60px auto;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      input {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+      }
+      button {
+        padding: 8px;
+        background: #007bff;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+      }
+      .muted {
+        color: #666;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Masuk</h1>
+    <form id="login-form">
+      <label>Username / Email</label>
+      <input id="username" required />
+      <label>Password</label>
+      <input id="password" type="password" required />
+      <button type="submit">Login</button>
+    </form>
+
+    <script>
+      const API_BASE_URL = "http://127.0.0.1:8000/api";
+      const tokenKey = "authToken";
+
+      async function login(username, password) {
+        // try common endpoints; adapt to backend
+        const candidates = [
+          `${API_BASE_URL}/auth/login/`, // custom
+          `${API_BASE_URL}/api-token-auth/`, // DRF Token
+        ];
+        for (const url of candidates) {
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username, password }),
+            });
+            if (!res.ok) {
+              // continue to next candidate if 404 or other
+              const txt = await res.text();
+              let data;
+              try {
+                data = txt ? JSON.parse(txt) : null;
+              } catch {
+                data = txt;
+              }
+              if (res.status === 404) continue;
+              if (data && data.token) {
+                localStorage.setItem(tokenKey, data.token);
+                return data.token;
+              }
+              if (data && data.access) {
+                // JWT
+                localStorage.setItem(tokenKey, data.access);
+                return data.access;
+              }
+              // if response contains {"token":"..."} it's ok
+              if (data && data.detail) throw new Error(data.detail);
+              continue;
+            }
+            const data = await res.json();
+            if (data.token) {
+              localStorage.setItem(tokenKey, data.token);
+              return data.token;
+            }
+            if (data.access) {
+              localStorage.setItem(tokenKey, data.access);
+              return data.access;
+            }
+          } catch (e) {
+            /* try next */
+          }
+        }
+        // fallback: attempt to login with username/password to /api-token-auth/
+        throw new Error(
+          "Gagal login. Periksa konfigurasi backend (endpoint /api/auth/login/ atau /api-token-auth/)."
+        );
+      }
+
+      document
+        .getElementById("login-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const username = document.getElementById("username").value.trim();
+          const password = document.getElementById("password").value;
+          try {
+            await login(username, password);
+            alert("Login berhasil");
+            window.location.href = "index.html";
+          } catch (err) {
+            alert("Login gagal: " + err.message);
+          }
+        });
+    </script>
+  </body>
+</html>

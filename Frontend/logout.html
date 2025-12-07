@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Logout</title>
+  </head>
+  <body>
+    <div style="max-width: 480px; margin: 80px auto; font-family: sans-serif">
+      <h2>Keluar</h2>
+      <p id="msg">Proses logout...</p>
+    </div>
+
+    <script>
+      const tokenKey = "authToken";
+      const API_BASE_URL = "http://127.0.0.1:8000/api";
+      async function doLogout() {
+        const token = localStorage.getItem(tokenKey);
+        // try call logout endpoint if exists, then clear
+        try {
+          if (token) {
+            await fetch(`${API_BASE_URL}/auth/logout/`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Token ${token}`,
+              },
+            });
+          }
+        } catch (_) {
+          /* ignore */
+        }
+        localStorage.removeItem(tokenKey);
+        document.getElementById("msg").textContent = "Anda telah logout.";
+        setTimeout(() => (window.location.href = "login.html"), 900);
+      }
+      doLogout();
+    </script>
+  </body>
+</html>

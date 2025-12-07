@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Barang - Daftar</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        max-width: 1200px;
+        margin: auto;
+        padding: 20px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #ccc;
+        padding: 10px 0;
+        margin-bottom: 20px;
+      }
+      nav a {
+        margin-left: 15px;
+        text-decoration: none;
+        color: #007bff;
+      }
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .toolbar button {
+        padding: 10px 16px;
+        background: #28a745;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .list {
+        display: grid;
+        gap: 12px;
+      }
+      .item {
+        padding: 16px;
+        border: 1px solid #eee;
+        border-radius: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        background: #fff;
+      }
+      .item-info {
+        flex: 1;
+      }
+      .item-info strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 1.05rem;
+      }
+      .item-info .small {
+        font-size: 0.9rem;
+        color: #666;
+        margin-bottom: 3px;
+      }
+      .item-info .stock-info {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid #eee;
+        display: flex;
+        gap: 16px;
+        font-size: 0.95rem;
+      }
+      .stock-info > div {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .stock-info .label {
+        font-weight: 600;
+        color: #333;
+      }
+      .stock-info .value {
+        color: #007bff;
+      }
+      .stock-info .available {
+        color: #28a745;
+      }
+      .stock-info .rented {
+        color: #ffc107;
+      }
+      .item-actions {
+        display: flex;
+        gap: 8px;
+        flex-direction: column;
+      }
+      .item-actions button {
+        padding: 6px 12px;
+        font-size: 0.9rem;
+      }
+      .edit-btn {
+        background: #007bff;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .danger {
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .small {
+        font-size: 0.9rem;
+        color: #666;
+      }
+
+      /* Modal Styles */
+      .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+      }
+      .modal.active {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal-content {
+        background-color: #fff;
+        padding: 24px;
+        border-radius: 8px;
+        width: 90%;
+        max-width: 500px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 12px;
+      }
+      .modal-header h2 {
+        margin: 0;
+      }
+      .modal-close {
+        background: none;
+        border: none;
+        font-size: 24px;
+        cursor: pointer;
+      }
+      .form-group {
+        margin-bottom: 12px;
+      }
+      .form-group label {
+        display: block;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      .form-group input {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      .modal-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+      .modal-actions button {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .btn-primary {
+        background: #007bff;
+        color: #fff;
+      }
+      .btn-secondary {
+        background: #6c757d;
+        color: #fff;
+      }
+      .error {
+        color: #b71c1c;
+        font-size: 0.9rem;
+        margin-top: 8px;
+      }
+
+      /* Tombol Persewaan mencolok */
+      .btn-persewaan {
+        background: linear-gradient(90deg, #ff416c, #ff4b2b);
+        color: #fff;
+        border: none;
+        padding: 12px 20px;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 1rem;
+        box-shadow: 0 8px 20px rgba(255, 75, 43, 0.25);
+        cursor: pointer;
+        transform: translateY(0);
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+      }
+      .btn-persewaan:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 14px 28px rgba(255, 75, 43, 0.28);
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(255, 75, 43, 0.18);
+        }
+        70% {
+          box-shadow: 0 0 0 10px rgba(255, 75, 43, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(255, 75, 43, 0);
+        }
+      }
+      .btn-persewaan.pulse {
+        animation: pulse 2.2s infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Manajemen Barang</h1>
+      <nav style="display: flex; gap: 12px; align-items: center">
+        <button id="btn-add-persewaan" class="btn-persewaan pulse">
+          + Persewaan
+        </button>
+        <a href="index.html">Dashboard</a>
+        <a href="penyewa.html">Penyewa</a>
+        <a id="auth-link" href="logout.html">Logout</a>
+      </nav>
+    </header>
+
+    <div class="toolbar">
+      <h2>Daftar Barang</h2>
+      <div style="display: flex; gap: 12px; align-items: center">
+        <button id="btn-add-barang">+ Tambah Barang</button>
+      </div>
+    </div>
+
+    <div class="list" id="barang-list">Memuat...</div>
+
+    <!-- Modal untuk CREATE/UPDATE Barang -->
+    <div id="modal-barang" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="modal-title">Tambah Barang</h2>
+          <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <form id="form-barang">
+          <input type="hidden" id="barang-id" />
+          <div class="form-group">
+            <label>Nama Barang *</label>
+            <input id="nama" type="text" required />
+          </div>
+          <div class="form-group">
+            <label>Kode (Opsional)</label>
+            <input id="kode" type="text" />
+          </div>
+          <div class="form-group">
+            <label>Stok *</label>
+            <input id="stok" type="number" min="0" value="1" required />
+          </div>
+          <div class="form-group">
+            <label>Harga Sewa per Hari (Rp) *</label>
+            <input
+              id="harga"
+              type="number"
+              step="0.01"
+              min="0"
+              value="0"
+              required
+            />
+          </div>
+          <div class="error" id="form-error"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeModal()">
+              Batal
+            </button>
+            <button type="submit" class="btn-primary">Simpan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE_URL = "http://127.0.0.1:8000/api";
+      const tokenKey = "authToken";
+
+      function getAuthHeader() {
+        const token = localStorage.getItem(tokenKey);
+        return token ? { Authorization: `Token ${token}` } : {};
+      }
+
+      function setAuthLink() {
+        const link = document.getElementById("auth-link");
+        const token = localStorage.getItem(tokenKey);
+        if (token) {
+          link.href = "logout.html";
+          link.textContent = "Logout";
+        } else {
+          link.href = "login.html";
+          link.textContent = "Masuk";
+        }
+      }
+
+      async function fetchJson(url, opts = {}) {
+        opts.headers = {
+          "Content-Type": "application/json",
+          ...getAuthHeader(),
+          ...(opts.headers || {}),
+        };
+        const res = await fetch(url, opts);
+        const txt = await res.text();
+        let data;
+        try {
+          data = txt ? JSON.parse(txt) : null;
+        } catch {
+          data = txt;
+        }
+        if (!res.ok)
+          throw new Error(
+            data && data.detail
+              ? data.detail
+              : JSON.stringify(data) || res.statusText
+          );
+        return data;
+      }
+
+      function openModal(title = "Tambah Barang", barangId = null) {
+        const modal = document.getElementById("modal-barang");
+        document.getElementById("modal-title").textContent = title;
+        document.getElementById("form-error").textContent = "";
+        document.getElementById("form-error").style.display = "none";
+
+        if (barangId) {
+          fetchJson(`${API_BASE_URL}/barang/${barangId}/`)
+            .then((b) => {
+              document.getElementById("barang-id").value = b.id;
+              document.getElementById("nama").value = b.nama;
+              document.getElementById("kode").value = b.kode || "";
+              document.getElementById("stok").value = b.stok || 0;
+              document.getElementById("harga").value =
+                b.harga_sewa_per_hari || 0;
+              modal.classList.add("active");
+            })
+            .catch((err) => {
+              alert("Gagal memuat data: " + err.message);
+            });
+        } else {
+          document.getElementById("barang-id").value = "";
+          document.getElementById("nama").value = "";
+          document.getElementById("kode").value = "";
+          document.getElementById("stok").value = 1;
+          document.getElementById("harga").value = 0;
+          modal.classList.add("active");
+        }
+      }
+
+      function closeModal() {
+        const modal = document.getElementById("modal-barang");
+        modal.classList.remove("active");
+      }
+
+      window.addEventListener("click", (event) => {
+        const modal = document.getElementById("modal-barang");
+        if (event.target === modal) {
+          closeModal();
+        }
+      });
+
+      async function loadBarang() {
+        try {
+          const [barangResp, persewaanResp] = await Promise.all([
+            fetchJson(`${API_BASE_URL}/barang/?page_size=1000`),
+            fetchJson(`${API_BASE_URL}/persewaan/?page_size=1000`),
+          ]);
+
+          const barangs = barangResp.results ? barangResp.results : barangResp;
+          const persewaan = persewaanResp.results
+            ? persewaanResp.results
+            : persewaanResp;
+
+          const rentalByBarang = {};
+          persewaan
+            .filter((p) => !p.is_kembali)
+            .forEach((p) => {
+              if (!rentalByBarang[p.barang]) rentalByBarang[p.barang] = [];
+              rentalByBarang[p.barang].push(p);
+            });
+
+          const container = document.getElementById("barang-list");
+          container.innerHTML = "";
+
+          if (!barangs.length) {
+            container.innerHTML = "<p>Belum ada barang.</p>";
+            return;
+          }
+
+          barangs.forEach((b) => {
+            const rentals = rentalByBarang[b.id] || [];
+            const totalRented = rentals.reduce(
+              (sum, r) => sum + (r.jumlah || 0),
+              0
+            );
+            const availableStock = b.stok - totalRented;
+
+            const div = document.createElement("div");
+            div.className = "item";
+
+            const infoDiv = document.createElement("div");
+            infoDiv.className = "item-info";
+
+            infoDiv.innerHTML = `
+              <strong>${b.nama}</strong>
+              <div class="small">Kode: ${b.kode || "-"}</div>
+              <div class="small">Harga: <strong>Rp ${Number(
+                b.harga_sewa_per_hari
+              ).toLocaleString()}/hari</strong></div>
+              <div class="stock-info">
+                <div><span class="label">Total Stok:</span><span class="value">${
+                  b.stok
+                }</span></div>
+                <div><span class="label">Dipinjam:</span><span class="rented">${totalRented}</span></div>
+                <div><span class="label">Tersedia:</span><span class="available">${availableStock}</span></div>
+              </div>
+            `;
+
+            const actionsDiv = document.createElement("div");
+            actionsDiv.className = "item-actions";
+            actionsDiv.innerHTML = `
+              <button class="edit-btn" onclick="handleEdit(${b.id})">Edit</button>
+              <button class="danger" onclick="handleDelete(${b.id})">Hapus</button>
+            `;
+
+            div.appendChild(infoDiv);
+            div.appendChild(actionsDiv);
+            container.appendChild(div);
+          });
+        } catch (err) {
+          document.getElementById(
+            "barang-list"
+          ).innerHTML = `<p style="color:red">Error: ${err.message}</p>`;
+        }
+      }
+
+      function handleEdit(id) {
+        openModal("Edit Barang", id);
+      }
+
+      async function handleDelete(id) {
+        if (!confirm("Hapus barang ini?")) return;
+        try {
+          await fetchJson(`${API_BASE_URL}/barang/${id}/`, {
+            method: "DELETE",
+          });
+          alert("Barang berhasil dihapus");
+          loadBarang();
+        } catch (err) {
+          alert("Error: " + err.message);
+        }
+      }
+
+      document
+        .getElementById("form-barang")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const errorBox = document.getElementById("form-error");
+          errorBox.textContent = "";
+          errorBox.style.display = "none";
+
+          const id = document.getElementById("barang-id").value;
+          const payload = {
+            nama: document.getElementById("nama").value.trim(),
+            kode: document.getElementById("kode").value.trim(),
+            stok: Number(document.getElementById("stok").value),
+            harga_sewa_per_hari: Number(document.getElementById("harga").value),
+          };
+
+          if (!payload.nama) {
+            errorBox.textContent = "Nama barang wajib diisi";
+            errorBox.style.display = "block";
+            return;
+          }
+
+          const btn = e.target.querySelector('button[type="submit"]');
+          btn.disabled = true;
+          btn.textContent = "Memproses...";
+
+          try {
+            if (id) {
+              await fetchJson(`${API_BASE_URL}/barang/${id}/`, {
+                method: "PUT",
+                body: JSON.stringify(payload),
+              });
+              alert("Barang berhasil diperbarui");
+            } else {
+              await fetchJson(`${API_BASE_URL}/barang/`, {
+                method: "POST",
+                body: JSON.stringify(payload),
+              });
+              alert("Barang berhasil ditambahkan");
+            }
+            closeModal();
+            loadBarang();
+          } catch (err) {
+            errorBox.textContent = "Error: " + (err.message || err);
+            errorBox.style.display = "block";
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Simpan";
+          }
+        });
+
+      document
+        .getElementById("btn-add-barang")
+        .addEventListener("click", () => {
+          openModal("Tambah Barang", null);
+        });
+
+      document
+        .getElementById("btn-add-persewaan")
+        .addEventListener("click", () => {
+          window.open("persewaan_form.html", "_blank");
+        });
+
+      setAuthLink();
+      loadBarang();
+    </script>
+  </body>
+</html>
